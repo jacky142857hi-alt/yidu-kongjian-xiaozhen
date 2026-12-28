@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>一度空间·科创小镇</title><link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head><body>
+<div id="app">
+  <header><div class="logo">一度空间 · 科创小镇</div><div id="hud" class="hud">访客模式 · 只能看门面</div><button id="authBtn" class="btn small">注册 / 登录</button></header>
+  <main>
+    <section id="townView">
+      <div id="scene"></div>
+      <canvas id="minimap" width="180" height="180"></canvas>
+      <div id="joystick"><div id="stick"></div></div>
+      <div class="town-tools">
+        <button id="btnGo" class="btn">去哪栋楼</button>
+        <button id="btnStar" class="btn">星芒寻路</button>
+        <button id="btnRotL" class="btn">⟲</button><button id="btnRotR" class="btn">⟳</button><button id="btnRot0" class="btn">回正</button>
+      </div>
+      <div id="boardPanel" class="panel hidden"></div>
+      <div id="toast"></div>
+    </section>
+    <section id="panelView" class="hidden"><div id="panelContent"></div></section>
+  </main>
+  <nav id="nav">
+    <button data-tab="town" class="on">小镇</button>
+    <button data-tab="board">公示栏</button>
+    <button data-tab="projects">项目</button>
+    <button data-tab="map">战略地图</button>
+    <button data-tab="chat">交流 <span id="unreadBadge" class="badge hidden">0</span></button>
+    <button data-tab="me">我的</button>
+  </nav>
+</div>
+<div id="authModal" class="modal hidden"><div class="modal-card">
+  <h3>注册 / 登录（小镇自己的账号）</h3>
+  <p class="muted">手机号 + 口令注册入驻，不用 Muse 登录。访客只能看小镇门面。</p>
+  <input id="aPhone" placeholder="手机号" inputmode="tel"><input id="aPass" type="password" placeholder="口令">
+  <input id="aName" placeholder="姓名（注册时填）"><input id="aCompany" placeholder="公司 / 机构（选填）">
+  <input id="aRes" placeholder="能给什么资源（选填）"><input id="aNeed" placeholder="现在最想要什么（选填）">
+  <div class="row"><button id="doRegister" class="btn primary">注册入驻</button><button id="doLogin" class="btn">登录</button><button id="closeAuth" class="btn">关闭</button></div>
+  <p id="authMsg" class="muted"></p>
+  <h4>认领代录档案</h4><input id="claimCode" placeholder="10 位认领码"><button id="doClaim" class="btn small">认领</button>
+</div></div>
+<script type="module" src="/app.js"></script>
+</body></html>
