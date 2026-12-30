@@ -472,7 +472,11 @@ async function handler(req, res) {
       : /ECONNREFUSED/i.test(m) ? 'REFUSED'
       : /timeout/i.test(m) ? 'TIMEOUT'
       : 'DB';
-    return send(res, 500, { error: '服务器暂时连不上，请稍后再试', code });
+    // Hostname only (no user, no password, no raw message) so the failing
+    // endpoint can be identified from outside.
+    let host = '';
+    try { host = new URL(db.resolveDatabaseUrl(process.env.DATABASE_URL || '')).hostname; } catch { host = ''; }
+    return send(res, 500, { error: '服务器暂时连不上，请稍后再试', code, host });
   }
 }
 module.exports = handler;
