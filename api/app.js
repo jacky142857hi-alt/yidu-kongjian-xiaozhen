@@ -461,6 +461,18 @@ async function handler(req, res) {
     }
 
     return send(res, 404, { error: '接口不存在：' + path });
-  } catch (e) { console.error(e); return send(res, 500, { error: '服务器暂时连不上，请稍后再试' }); }
+  } catch (e) {
+    console.error(e);
+    // Coarse error code only (no host, no password, no raw message) so the
+    // failure class can be diagnosed from outside without leaking internals.
+    const m = (e.message || '') + ' ' + (e.code || '');
+    const code = /ENOTFOUND/i.test(m) ? 'DNS'
+      : /password authentication failed|Tenant or user not found|28P01/i.test(m) ? 'AUTH'
+      : /SSL/i.test(m) ? 'SSL'
+      : /ECONNREFUSED/i.test(m) ? 'REFUSED'
+      : /timeout/i.test(m) ? 'TIMEOUT'
+      : 'DB';
+    return send(res, 500, { error: '服务器暂时连不上，请稍后再试', code });
+  }
 }
 module.exports = handler;
