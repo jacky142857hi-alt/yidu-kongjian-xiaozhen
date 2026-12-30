@@ -3,19 +3,6 @@
 Repo: `https://github.com/jacky142857hi-alt/yidu-kongjian-xiaozhen`
 GitHub identity verified: `jacky142857hi-alt` (id 262473990), connected via the GitHub connector.
 
-> **Repo creation blocker (2026-12-28, verified):** the GitHub App connected here
-> returned `403 Resource not accessible by integration` when asked to create
-> this repo, and `gh` is not logged in — so the repo could **not** be created
-> or pushed from the agent side. The code is complete and verified locally in
-> `~/workspace/yidu-kongjian-standalone/` (13 files). To finish, the user
-> (or a browser task) must create the empty repo once: GitHub → New
-> repository → owner `jacky142857hi-alt`, name `yidu-kongjian-xiaozhen`,
-> Public, **do NOT tick "Add a README"** → Create. Then install the Muse
-> GitHub App on that repo (https://github.com/apps/meta-muse-ai/installations/new)
-> and tell the agent to push — or push the local folder with git from a
-> logged-in machine. Do not create a differently-named repo; the Vercel
-> steps below use this exact name.
-
 ## 0. What you need (accounts, free)
 
 1. **GitHub** — already connected as `jacky142857hi-alt`. The repo in this guide is already pushed from that account.
@@ -26,7 +13,7 @@ GitHub identity verified: `jacky142857hi-alt` (id 262473990), connected via the 
 
 1. In Supabase: New project → name `yidu-kongjian` → set a database password (save it, it is not in this repo) → Create.
 2. Wait for the project to provision, then open **SQL Editor** → New query → paste the whole contents of `supabase/schema.sql` in this repo → Run. It only creates one table (`app_data`) used as the app's store; the app creates the seeded boards/members on first use.
-3. Open **Project Settings → Database → Connection string → URI**, copy it. It looks like `postgres://postgres.<ref>:<password>@aws-...pooler.supabase.com:6543/postgres`. That is your `DATABASE_URL`. **Never commit it, never paste it in chat** — put it only in Vercel env vars (step 2).
+3. Open **Project Settings → Database → Connection string → URI**, copy it. It looks like `postgres://postgres.<ref>:<password>@aws-...pooler.supabase.com:6543/postgres`. That is your `DATABASE_URL`. **Never commit it, never paste it in chat** — put it only in Vercel env vars (step 2). Use the pooler URI (port 6543), NOT the direct `db.<ref>.supabase.co:5432` host: direct connections fail DNS lookup from Vercel serverless functions (`getaddrinfo ENOTFOUND`, seen 2026-12-30). The code in `lib/db.js` also auto-rewrites a direct host to the pooler at runtime as a safety net, but the env var should still be the pooler URI.
 
 ## 2. Vercel — deploy the site
 

@@ -31,9 +31,12 @@
 </div>
 <div id="authModal" class="modal hidden"><div class="modal-card">
   <h3>注册 / 登录（小镇自己的账号）</h3>
-  <p class="muted">手机号 + 口令注册入驻，不用 Muse 登录。访客只能看小镇门面。</p>
+  <p class="muted">手机号 + 口令注册入驻。访客只能看小镇门面。</p>
   <input id="aPhone" placeholder="手机号" inputmode="tel"><input id="aPass" type="password" placeholder="口令">
   <input id="aName" placeholder="姓名（注册时填）"><input id="aCompany" placeholder="公司 / 机构（选填）">
+  <select id="aType"><option value="student">学员企业</option><option value="partner">生态伙伴</option></select>
+  <div id="aStudentFields"><input id="aCohort" placeholder="期数（如 1）" inputmode="numeric"><select id="aGroup"><option value="1">第 1 组</option><option value="2">第 2 组</option><option value="3">第 3 组</option><option value="4">第 4 组</option></select></div>
+  <div id="aPartnerFields" class="hidden"><select id="aCategory"><option value="导师">导师</option><option value="企业家">企业家</option><option value="学者">学者</option><option value="专家">专家</option></select></div>
   <input id="aRes" placeholder="能给什么资源（选填）"><input id="aNeed" placeholder="现在最想要什么（选填）">
   <div class="row"><button id="doRegister" class="btn primary">注册入驻</button><button id="doLogin" class="btn">登录</button><button id="closeAuth" class="btn">关闭</button></div>
   <p id="authMsg" class="muted"></p>
