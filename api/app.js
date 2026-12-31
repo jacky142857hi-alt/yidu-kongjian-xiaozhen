@@ -89,6 +89,22 @@ async function handler(req, res) {
     const url = new URL(req.url, 'http://localhost');
     const path = url.pathname.replace(/\/$/, '') || '/';
     const method = req.method;
+
+    // ---- diag (no DB, no secrets): tests DNS from inside the function ----
+    if (path === '/api/diag' && method === 'GET') {
+      const dns = require('dns');
+      const lookup = (h) => new Promise((resolve) => {
+        const t = setTimeout(() => resolve({ host: h, ok: false, err: 'LOOKUP_TIMEOUT' }), 5000);
+        dns.lookup(h, (e, a) => { clearTimeout(t); resolve({ host: h, ok: !e, addr: a || null, err: e ? (e.code || String(e)) : null }); });
+      });
+      const hosts = ['aws-0-ap-southeast-1.pooler.supabase.com', 'db.wmadcluivzqijplrytfq.supabase.co', 'www.google.com'];
+      const results = [];
+      for (const h of hosts) results.push(await lookup(h));
+      let dbHost = '';
+      try { dbHost = new URL(db.resolveDatabaseUrl(process.env.DATABASE_URL || '')).hostname; } catch { dbHost = ''; }
+      return send(res, 200, { dns: results, db_host: dbHost, node: process.version });
+    }
+
     const d = await db.load();
     const tok = token(req);
     const me = tok ? d.users.find(u => (d.sessions.find(s => s.token === tok && s.expires_at > Date.now()) || {}).user_id === u.id) : null;
