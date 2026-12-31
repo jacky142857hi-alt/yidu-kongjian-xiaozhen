@@ -123,19 +123,25 @@ async function handler(req, res) {
       let pgTest = null;
       try {
         const { Pool } = require('pg');
-        const cs = db.resolveDatabaseUrl(process.env.DATABASE_URL || '');
+        const raw = process.env.DATABASE_URL || '';
+        let parsedUser = '';
+        try { parsedUser = new URL(raw).username; } catch {}
+        const regions = ['ap-southeast-1', 'ap-northeast-1', 'ap-southeast-2', 'ap-south-1', 'us-east-1', 'us-west-1', 'eu-west-1', 'eu-central-1'];
+        const ref = 'wmadcluivzqijplrytfq';
+        let pw = '';
+        try { pw = new URL(raw).password; } catch {}
         const mk = async (label, connStr) => {
-          const p = new Pool({ connectionString: connStr, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 8000, max: 1 });
+          const p = new Pool({ connectionString: connStr, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 5000, max: 1 });
           try { const r = await p.query('SELECT 1 AS one'); return { label, ok: true, rows: r.rows }; }
           catch (e) { return { label, ok: false, err: sanitize(e) }; }
           finally { await p.end().catch(() => {}); }
         };
-        const raw = process.env.DATABASE_URL || '';
-        const poolerTx = cs;
-        let poolerSession = cs, directCs = raw;
-        try { const u = new URL(cs); u.port = '5432'; poolerSession = u.toString(); } catch {}
-        pgTest = [await mk('pooler-tx-6543', poolerTx), await mk('pooler-session-5432', poolerSession), await mk('direct-5432', directCs)];
-      } catch (e) { pgTest = [{ label: 'setup', ok: false, err: sanitize(e) }]; }
+        const jobs = regions.map((rg) => {
+          const cs = 'postgres://postgres.' + ref + ':' + encodeURIComponent(pw) + '@aws-0-' + rg + '.pooler.supabase.com:6543/postgres';
+          return mk('pooler-' + rg, cs);
+        });
+        pgTest = { url_user: parsedUser, regions: await Promise.all(jobs) };
+      } catch (e) { pgTest = { setup_err: sanitize(e) }; }
       let dbHost = '';
       try { dbHost = new URL(db.resolveDatabaseUrl(process.env.DATABASE_URL || '')).hostname; } catch { dbHost = ''; }
       return send(res, 200, { dns_plain: dnsPlain, dns_addrconfig: dnsAddr, tcp_pooler: tcpPooler, tcp_direct: tcpDirect, pg_select1: pgTest, db_host: dbHost, node: process.version });
