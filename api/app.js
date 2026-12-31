@@ -124,11 +124,18 @@ async function handler(req, res) {
       try {
         const { Pool } = require('pg');
         const cs = db.resolveDatabaseUrl(process.env.DATABASE_URL || '');
-        const p = new Pool({ connectionString: cs, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 8000, max: 1 });
-        try { const r = await p.query('SELECT 1 AS one'); pgTest = { ok: true, rows: r.rows }; }
-        catch (e) { pgTest = { ok: false, err: sanitize(e) }; }
-        await p.end().catch(() => {});
-      } catch (e) { pgTest = { ok: false, err: sanitize(e) }; }
+        const mk = async (label, connStr) => {
+          const p = new Pool({ connectionString: connStr, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 8000, max: 1 });
+          try { const r = await p.query('SELECT 1 AS one'); return { label, ok: true, rows: r.rows }; }
+          catch (e) { return { label, ok: false, err: sanitize(e) }; }
+          finally { await p.end().catch(() => {}); }
+        };
+        const raw = process.env.DATABASE_URL || '';
+        const poolerTx = cs;
+        let poolerSession = cs, directCs = raw;
+        try { const u = new URL(cs); u.port = '5432'; poolerSession = u.toString(); } catch {}
+        pgTest = [await mk('pooler-tx-6543', poolerTx), await mk('pooler-session-5432', poolerSession), await mk('direct-5432', directCs)];
+      } catch (e) { pgTest = [{ label: 'setup', ok: false, err: sanitize(e) }]; }
       let dbHost = '';
       try { dbHost = new URL(db.resolveDatabaseUrl(process.env.DATABASE_URL || '')).hostname; } catch { dbHost = ''; }
       return send(res, 200, { dns_plain: dnsPlain, dns_addrconfig: dnsAddr, tcp_pooler: tcpPooler, tcp_direct: tcpDirect, pg_select1: pgTest, db_host: dbHost, node: process.version });
