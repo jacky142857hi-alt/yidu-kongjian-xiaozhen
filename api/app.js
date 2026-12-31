@@ -90,19 +90,48 @@ async function handler(req, res) {
     const path = url.pathname.replace(/\/$/, '') || '/';
     const method = req.method;
 
-    // ---- diag (no DB, no secrets): tests DNS from inside the function ----
+    // ---- diag (no DB secrets): tests DNS + TCP + pg path inside the function ----
+    // v4: plain dns.lookup succeeds but pg still reports ENOTFOUND, so test
+    // the exact lookup net.connect uses (ADDRCONFIG hints), a raw TCP connect,
+    // and a fresh pg Pool SELECT 1. Errors are sanitised: code + short message
+    // only, password/host never echoed (host is already public).
     if (path === '/api/diag' && method === 'GET') {
       const dns = require('dns');
-      const lookup = (h) => new Promise((resolve) => {
-        const t = setTimeout(() => resolve({ host: h, ok: false, err: 'LOOKUP_TIMEOUT' }), 5000);
-        dns.lookup(h, (e, a) => { clearTimeout(t); resolve({ host: h, ok: !e, addr: a || null, err: e ? (e.code || String(e)) : null }); });
+      const net = require('net');
+      const sanitize = (e) => {
+        if (!e) return null;
+        let m = String((e.message || e.code || e)).replace(/:[^:\s]*@/, ':***@');
+        return { code: e.code || null, msg: m.slice(0, 200) };
+      };
+      const lookup = (h, opts) => new Promise((resolve) => {
+        const t = setTimeout(() => resolve({ host: h, opts: opts ? 'ADDRCONFIG' : 'plain', ok: false, err: 'LOOKUP_TIMEOUT' }), 5000);
+        dns.lookup(h, opts || {}, (e, a) => { clearTimeout(t); resolve({ host: h, opts: opts ? 'ADDRCONFIG' : 'plain', ok: !e, addr: a || null, err: e ? (e.code || String(e)) : null }); });
       });
-      const hosts = ['aws-0-ap-southeast-1.pooler.supabase.com', 'db.wmadcluivzqijplrytfq.supabase.co', 'www.google.com'];
-      const results = [];
-      for (const h of hosts) results.push(await lookup(h));
+      const tcp = (h, port) => new Promise((resolve) => {
+        const s = net.connect(port, h);
+        const t = setTimeout(() => { s.destroy(); resolve({ host: h, port, ok: false, err: 'TCP_TIMEOUT' }); }, 5000);
+        s.once('connect', () => { clearTimeout(t); s.end(); resolve({ host: h, port, ok: true, err: null }); });
+        s.once('error', (e) => { clearTimeout(t); resolve({ host: h, port, ok: false, err: e.code || String(e) }); });
+      });
+      const pooler = 'aws-0-ap-southeast-1.pooler.supabase.com';
+      const direct = 'db.wmadcluivzqijplrytfq.supabase.co';
+      const dnsPlain = [];
+      for (const h of [pooler, direct, 'www.google.com']) dnsPlain.push(await lookup(h));
+      const dnsAddr = await lookup(pooler, { hints: dns.ADDRCONFIG });
+      const tcpPooler = await tcp(pooler, 6543);
+      const tcpDirect = await tcp(direct, 5432);
+      let pgTest = null;
+      try {
+        const { Pool } = require('pg');
+        const cs = db.resolveDatabaseUrl(process.env.DATABASE_URL || '');
+        const p = new Pool({ connectionString: cs, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 8000, max: 1 });
+        try { const r = await p.query('SELECT 1 AS one'); pgTest = { ok: true, rows: r.rows }; }
+        catch (e) { pgTest = { ok: false, err: sanitize(e) }; }
+        await p.end().catch(() => {});
+      } catch (e) { pgTest = { ok: false, err: sanitize(e) }; }
       let dbHost = '';
       try { dbHost = new URL(db.resolveDatabaseUrl(process.env.DATABASE_URL || '')).hostname; } catch { dbHost = ''; }
-      return send(res, 200, { dns: results, db_host: dbHost, node: process.version });
+      return send(res, 200, { dns_plain: dnsPlain, dns_addrconfig: dnsAddr, tcp_pooler: tcpPooler, tcp_direct: tcpDirect, pg_select1: pgTest, db_host: dbHost, node: process.version });
     }
 
     const d = await db.load();
