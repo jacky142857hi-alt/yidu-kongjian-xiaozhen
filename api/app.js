@@ -113,7 +113,7 @@ async function handler(req, res) {
         s.once('connect', () => { clearTimeout(t); s.end(); resolve({ host: h, port, ok: true, err: null }); });
         s.once('error', (e) => { clearTimeout(t); resolve({ host: h, port, ok: false, err: e.code || String(e) }); });
       });
-      const pooler = 'aws-0-ap-southeast-1.pooler.supabase.com';
+      const pooler = 'aws-1-ap-southeast-1.pooler.supabase.com';
       const direct = 'db.wmadcluivzqijplrytfq.supabase.co';
       const dnsPlain = [];
       for (const h of [pooler, direct, 'www.google.com']) dnsPlain.push(await lookup(h));
@@ -137,7 +137,7 @@ async function handler(req, res) {
           finally { await p.end().catch(() => {}); }
         };
         const jobs = regions.map((rg) => {
-          const cs = 'postgres://postgres.' + ref + ':' + encodeURIComponent(pw) + '@aws-0-' + rg + '.pooler.supabase.com:6543/postgres';
+          const cs = 'postgres://postgres.' + ref + ':' + encodeURIComponent(pw) + '@aws-1-' + rg + '.pooler.supabase.com:6543/postgres';
           return mk('pooler-' + rg, cs);
         });
         pgTest = { url_user: parsedUser, regions: await Promise.all(jobs) };
